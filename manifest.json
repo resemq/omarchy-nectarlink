@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "assem.nectarlink",
+  "name": "NectarLink",
+  "version": "1.0.0",
+  "author": "Assem130",
+  "license": "MIT",
+  "description": "Unofficial Omarchy bar widget for NectarLink: phone battery, live activity and call pill, drag-and-drop file send, screen mirror, webcam, document scan, and quick controls.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "NectarLink",
+    "description": "Unofficial bar widget and popover for NectarLink with phone status, live call controls, drag-and-drop send, mirror, webcam, and quick toggles.",
+    "category": "Connectivity",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "showBattery": true,
+      "showLivePill": true,
+      "hideWhenOffline": false
+    },
+    "schema": [
+      {
+        "key": "showBattery",
+        "type": "boolean",
+        "label": "Show phone battery in bar",
+        "defaultValue": true
+      },
+      {
+        "key": "showLivePill",
+        "type": "boolean",
+        "label": "Show live activity & call pill",
+        "defaultValue": true
+      },
+      {
+        "key": "hideWhenOffline",
+        "type": "boolean",
+        "label": "Hide when phone is offline",
+        "defaultValue": false
+      }
+    ]
+  }
+}
