@@ -32,6 +32,10 @@ Panel {
   property bool previewIncomingCall: false
   property string previewOtpCode: ""
   property bool previewRecentExpanded: false
+  property var previewPhotos: []
+  property bool previewDnd: false
+  property bool previewTorchOn: false
+  property string previewAudioMode: ""
 
   // --- Settings from shell.json ---
   readonly property bool showBattery: setting("showBattery", true)
@@ -122,7 +126,7 @@ Panel {
         ringing: previewLiveKind === "ringing",
         controls: {
           allowed: { dnd: true, flashlight: true, ringer: true },
-          state: { dnd: false, flashlight: false, ringer: "ring", volume: 49, brightness: 36 }
+          state: { dnd: previewDnd, flashlight: previewTorchOn, ringer: "ring", volume: 49, brightness: 36 }
         }
       }
     }
@@ -137,8 +141,8 @@ Panel {
         allowed: { screen: true, webcam: true, phone_audio: true, pc_audio: true, watch: previewWatchAllowed },
         screen: previewLiveKind === "mirror" ? "showing" : "off",
         webcam: previewLiveKind === "webcam" ? "streaming" : (previewLiveKind === "webcamAsking" ? "asking" : "off"),
-        phone_audio: previewLiveKind === "audio" ? "playing" : "off",
-        pc_audio: previewLiveKind === "speaker" ? "enabled" : "off",
+        phone_audio: (previewLiveKind === "audio" || previewAudioMode === "toPc") ? "playing" : "off",
+        pc_audio: (previewLiveKind === "speaker" || previewAudioMode === "toPhone") ? "enabled" : "off",
         watch: previewLiveKind === "watch" ? "watching" : "off"
       }
     }
@@ -210,7 +214,7 @@ Panel {
   readonly property bool torchOn: connected && activeDevice && activeDevice.controls && activeDevice.controls.state && activeDevice.controls.state.flashlight === true
 
   readonly property var effectivePhotos: {
-    if (previewMode) return []
+    if (previewMode) return Array.isArray(previewPhotos) ? previewPhotos : []
     return recentPhotosList
   }
   readonly property bool recentSectionVisible: connected && (latestOtp !== null || effectivePhotos.length > 0)
