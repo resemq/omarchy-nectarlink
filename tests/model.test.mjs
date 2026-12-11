@@ -56,4 +56,58 @@ assert.deepEqual(
   ["/home/user/My Photo.png", "/tmp/a.txt"]
 )
 
+// Phone toggles: dynamic capabilities + Find always available when connected
+const v1Toggles = ctx.buildPhoneToggles({ online: true, ringing: false }, 1)
+assert.deepEqual(Array.from(v1Toggles.map((t) => t.id)), ["find"])
+const v2Toggles = ctx.buildPhoneToggles(
+  { online: true, ringing: true, controls: { allowed: { dnd: true, ringer: true, flashlight: true }, state: { dnd: true, ringer: "silent", flashlight: false } } },
+  2
+)
+assert.deepEqual(Array.from(v2Toggles.map((t) => t.id)), ["dnd", "ringer", "flashlight", "find"])
+assert.equal(v2Toggles.find((t) => t.id === "ringer").icon, "silent")
+assert.equal(v2Toggles.find((t) => t.id === "find").urgent, true)
+
+// Two-way audio routing state
+assert.equal(ctx.audioRoutingState(null, 2).available, false)
+const audioToPc = ctx.audioRoutingState({ allowed: { phone_audio: true, pc_audio: true }, phone_audio: "playing", pc_audio: "off" }, 2)
+assert.equal(audioToPc.available, true)
+assert.equal(audioToPc.mode, "to_pc")
+const audioToPhone = ctx.audioRoutingState({ allowed: { phone_audio: true, pc_audio: true }, phone_audio: "off", pc_audio: "enabled" }, 2)
+assert.equal(audioToPhone.mode, "to_phone")
+
+// Device volume telemetry bounds
+assert.equal(ctx.deviceVolumePercent({ controls: { state: { volume: 49.4 } } }), 49)
+assert.equal(ctx.deviceVolumePercent({ controls: { state: {} } }), -1)
+
+// OTP code extraction: matches fresh verification codes, ignores stale/non-OTP/years
+const nowSec = 1_800_000_000
+const otp = ctx.extractOtpFromNotifications([
+  { appName: "Messages", title: "Bank", text: "Your verification code is 482 910", timestamp: nowSec - 20 }
+], nowSec, 300)
+assert.equal(otp.code, "482910")
+assert.equal(otp.formatted, "482 910")
+assert.equal(
+  ctx.extractOtpFromNotifications([
+    { appName: "Calendar", title: "Meeting", text: "Room 2026 budget review", timestamp: nowSec - 10 }
+  ], nowSec, 300),
+  null
+)
+assert.equal(
+  ctx.extractOtpFromNotifications([
+    { appName: "Messages", title: "Bank", text: "Your login code is 123456", timestamp: nowSec - 600 }
+  ], nowSec, 300),
+  null
+)
+
+// Recent photos normalization & path traversal safety
+const normPhotos = ctx.normalizePhotos([
+  { id: "p1", title: "IMG_001.jpg", thumbnailPath: "/home/assem/.local/share/Nectarlink/cache/p1.jpg", duration: 0 },
+  { id: "p2", title: "bad", thumbnailPath: "/tmp/../etc/passwd", duration: 12 },
+  { id: "", title: "missing id", thumbnailPath: "/tmp/x.jpg" }
+])
+assert.equal(normPhotos.length, 2)
+assert.equal(normPhotos[0].thumbnailPath, "/home/assem/.local/share/Nectarlink/cache/p1.jpg")
+assert.equal(normPhotos[1].thumbnailPath, "")
+assert.equal(normPhotos[1].isVideo, true)
+
 console.log("All Model.js safety and behavior tests passed.")

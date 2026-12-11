@@ -2,23 +2,25 @@
   "schemaVersion": 1,
   "id": "assem.nectarlink",
   "name": "NectarLink",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Assem130",
   "license": "MIT",
-  "description": "Unofficial Omarchy bar widget for NectarLink: phone battery, live activity and call pill, drag-and-drop file send, screen mirror, webcam, document scan, and quick controls.",
+  "description": "Unofficial Omarchy bar widget for NectarLink: Continuity Control Center with battery ring, live webcam preview, two-way audio bridge, drag-and-drop file send, 1-click 2FA codes, and recent photos.",
   "kinds": ["bar-widget"],
   "entryPoints": {
     "barWidget": "Panel.qml"
   },
   "barWidget": {
     "displayName": "NectarLink",
-    "description": "Unofficial bar widget and popover for NectarLink with phone status, live call controls, drag-and-drop send, mirror, webcam, and quick toggles.",
+    "description": "Omarchy Continuity Control Center for NectarLink with battery ring, live webcam preview, mirror, two-way audio, file drop, 2FA code copy, and recent photos.",
     "category": "Connectivity",
     "allowMultiple": false,
     "defaultSection": "right",
     "defaults": {
       "showBattery": true,
       "showLivePill": true,
+      "showOtpPill": true,
+      "showWebcamPreview": true,
       "hideWhenOffline": false
     },
     "schema": [
@@ -32,6 +34,18 @@
         "key": "showLivePill",
         "type": "boolean",
         "label": "Show live activity & call pill",
+        "defaultValue": true
+      },
+      {
+        "key": "showOtpPill",
+        "type": "boolean",
+        "label": "Show 1-click 2FA code pill in bar",
+        "defaultValue": true
+      },
+      {
+        "key": "showWebcamPreview",
+        "type": "boolean",
+        "label": "Show live preview when webcam starts",
         "defaultValue": true
       },
       {

@@ -7,19 +7,20 @@ Unofficial Omarchy 4 bar widget and popover for [NectarLink](https://github.com/
 ## What it does
 
 - Shows phone connection state and battery percentage on the Omarchy bar. Highlights the icon and percentage in the theme's urgent color at 15% or lower when unplugged.
-- Replaces the bar battery text with a compact pill while a call, screen mirror, phone webcam, phone audio stream, or Find Phone ring is active.
-- Accepts files dragged directly onto the bar icon and sends them to the paired phone through NectarLink's local API.
-- Opens a keyboard-navigable Control Center popover with four primary tiles: Mirror, Camera (phone webcam on left-click, take photo on right-click), Send (native file picker on left-click, clipboard send on right-click), and Find Phone.
-- Shows a quick-controls row below the tiles for document Scan, Phone Audio, Do Not Disturb, Ringer mode (Ring, Vibrate, Silent), and Flashlight. Only controls enabled on the phone appear.
-- Expands a contextual call strip with Answer, Decline, or End buttons while a call is ringing or active, and a handoff strip when Play on Phone is available. Both collapse to zero height when idle.
-- Follows the active Omarchy theme, accent color, corner radius, and font live.
+- Replaces the bar battery text with a compact pill while a call, screen mirror, phone webcam, phone audio stream, or Find Phone ring is active, or when a recent 2FA verification code arrives (click once on the bar to copy it with `wl-copy`).
+- Accepts files dragged onto either the bar icon or the popover's Send tile and sends them to the paired phone through NectarLink's local API.
+- Opens a keyboard-navigable Continuity Control Center popover with an AirBuddy-style battery ring header, an asymmetric Continuity bento (`Mirror`, `Webcam` with quick Photo and Document Scan buttons, and `Send` with quick Clipboard send), a compact `Phone` section (`DND`, `Ring`/`Vibe`/`Mute`, `Light`, `Find`, live phone volume, and two-way `Audio` routing: `Off` / `To PC` / `To Phone`), and a collapsible `Recent & Alerts` drawer for recent phone photos and 1-click verification codes.
+- Expands a live inline webcam preview inside the popover whenever Phone Webcam is active (bound strictly to NectarLink's own virtual camera, never the laptop webcam) with a centered translucent control pill for Flip, Phone Light, Hide Preview, and Stop. Collapsing hides the preview while keeping the camera streaming.
+- Expands a contextual call strip with Answer, Decline, or End buttons while a call is ringing or active, and a compact `Continue on Phone` handoff row when Play on Phone is available. Both collapse to zero height when idle.
+- Follows the active Omarchy theme, accent color, rounded theme corners, and font live.
 
 ## Requirements
 
 - Omarchy 4 with `omarchy-shell` (Quickshell).
 - [NectarLink](https://github.com/thtbee/nectarlink) desktop app (`0.1.7` or newer for full local API level 2 support; `0.1.6` works with basic status, send, ring, photo, and scan).
 - In NectarLink desktop settings, turn on **Settings > Connection > Local automation API**.
-- Optional: turn on **Notifications and messages** right below Local automation API to enable the live call pill and Answer/Decline/End strip.
+- Optional: turn on **Notifications and messages** right below Local automation API to enable the live call strip, Answer/Decline/End controls, and 1-click 2FA code copy.
+- Optional: `qt6-multimedia` enables the live inline webcam viewfinder inside the popover (without it, the popover falls back to a compact webcam status bar with a Stop button).
 
 ## Install
 
@@ -43,6 +44,8 @@ Configure per-widget options in `~/.config/omarchy/shell.json` or with `omarchy 
 | --- | --- | --- | --- |
 | `showBattery` | boolean | `true` | Show the phone battery percentage next to the bar icon. |
 | `showLivePill` | boolean | `true` | Show the highlighted pill for active calls, mirroring, webcam, audio, or ringing. |
+| `showOtpPill` | boolean | `true` | Show a temporary 1-click copy pill on the bar when a 2FA code arrives. |
+| `showWebcamPreview` | boolean | `true` | Show the inline live webcam viewfinder inside the popover while Phone Webcam is active. |
 | `hideWhenOffline` | boolean | `false` | Hide the widget from the bar while the phone is offline instead of dimming the icon. |
 
 ## Optional Hyprland setup
@@ -68,7 +71,7 @@ o.window({ class = "^(nectarlink|nectarlink-desktop)$", title = "^.+ · .+$" }, 
 
 - **Bar icon.** Left-click toggles the popover, middle-click toggles Phone Webcam (or starts NectarLink if stopped), right-click refreshes (or opens NectarLink when disconnected). Drag files onto the bar icon to send them.
 - **Popover keyboard navigation.** Arrow keys move across tiles, quick controls, and footer; `Enter` activates the focused item; `Esc` closes the popover.
-- **Single-key shortcuts while open.** `m` toggles Mirror, `c` toggles Webcam, `s` opens the file picker, `f` toggles Find Phone, `r` refreshes, `o` opens the NectarLink desktop app.
+- **Single-key shortcuts while open.** `m` toggles Mirror, `c` toggles Webcam, `s` opens the file picker, `f` toggles Find Phone, `y` copies the latest 2FA code, `r` refreshes, `o` opens the NectarLink desktop app.
 
 ## IPC
 
@@ -84,6 +87,7 @@ omarchy-shell assem.nectarlink ring
 omarchy-shell assem.nectarlink sendFiles
 omarchy-shell assem.nectarlink sendClipboard
 omarchy-shell assem.nectarlink sendPath "/path/to/file.png"
+omarchy-shell assem.nectarlink copyOtp
 omarchy-shell assem.nectarlink refresh
 ```
 

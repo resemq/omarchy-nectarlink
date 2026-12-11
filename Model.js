@@ -3,6 +3,7 @@
 var MAX_TEXT_LEN = 120
 var MAX_NAME_LEN = 64
 var MAX_DROP_FILES = 64
+var MAX_PHOTOS = 4
 
 function sanitizePlain(value, maxLen) {
   var limit = maxLen > 0 ? maxLen : MAX_TEXT_LEN
@@ -87,7 +88,7 @@ function shortCallerLabel(activeCall) {
 }
 
 function liveActivity(device, session, activeCall) {
-  if (!device) return { active: false, kind: "", urgent: false, glyph: "\u{F0950}", labelKey: "", customLabel: "" }
+  if (!device) return { active: false, kind: "", urgent: false, glyph: "\u{F0950}", icon: "phoneOff", labelKey: "", customLabel: "" }
   if (activeCall && activeCall.id) {
     var ringingCall = activeCall.ringing === true || activeCall.state === "ringing"
     return {
@@ -95,31 +96,32 @@ function liveActivity(device, session, activeCall) {
       kind: "call",
       urgent: ringingCall,
       glyph: "\u{F03F6}",
+      icon: "call",
       labelKey: "live.call",
       customLabel: shortCallerLabel(activeCall)
     }
   }
   if (device.ringing === true) {
-    return { active: true, kind: "ringing", urgent: true, glyph: "\u{F009E}", labelKey: "live.ringing", customLabel: "" }
+    return { active: true, kind: "ringing", urgent: true, glyph: "\u{F009E}", icon: "find", labelKey: "live.ringing", customLabel: "" }
   }
   if (session) {
     if (isPhaseActive(session.screen)) {
-      return { active: true, kind: "mirror", urgent: false, glyph: "\u{F0989}", labelKey: "live.mirror", customLabel: "" }
+      return { active: true, kind: "mirror", urgent: false, glyph: "\u{F0989}", icon: "mirror", labelKey: "live.mirror", customLabel: "" }
     }
     if (isPhaseActive(session.webcam)) {
-      return { active: true, kind: "webcam", urgent: false, glyph: "\u{F0567}", labelKey: "live.webcam", customLabel: "" }
+      return { active: true, kind: "webcam", urgent: false, glyph: "\u{F0567}", icon: "webcam", labelKey: "live.webcam", customLabel: "" }
     }
     if (isPhaseActive(session.phone_audio)) {
-      return { active: true, kind: "audio", urgent: false, glyph: "\u{F0952}", labelKey: "live.audio", customLabel: "" }
+      return { active: true, kind: "audio", urgent: false, glyph: "\u{F0952}", icon: "audio", labelKey: "live.audio", customLabel: "" }
     }
     if (isPhaseActive(session.pc_audio)) {
-      return { active: true, kind: "speaker", urgent: false, glyph: "\u{F057E}", labelKey: "live.speaker", customLabel: "" }
+      return { active: true, kind: "speaker", urgent: false, glyph: "\u{F057E}", icon: "audio", labelKey: "live.speaker", customLabel: "" }
     }
     if (isPhaseActive(session.watch)) {
-      return { active: true, kind: "watch", urgent: false, glyph: "\u{F0118}", labelKey: "live.watch", customLabel: "" }
+      return { active: true, kind: "watch", urgent: false, glyph: "\u{F0118}", icon: "play", labelKey: "live.watch", customLabel: "" }
     }
   }
-  return { active: false, kind: "", urgent: false, glyph: "\u{F011C}", labelKey: "", customLabel: "" }
+  return { active: false, kind: "", urgent: false, glyph: "\u{F011C}", icon: "phone", labelKey: "", customLabel: "" }
 }
 
 function nextRingerMode(current) {
@@ -128,6 +130,7 @@ function nextRingerMode(current) {
   return "ring"
 }
 
+// Preserved for API/test compatibility; also used to inspect enabled capabilities.
 function buildQuickControls(device, session, apiLevel) {
   var out = []
   if (!device || device.online !== true) return out
@@ -188,6 +191,147 @@ function buildQuickControls(device, session, apiLevel) {
       labelKey: "ctrl.flash",
       tipKey: "ctrl.flashTip",
       active: cState.flashlight === true
+    })
+  }
+  return out
+}
+
+// Concept A Phone toggles row: DND, Ringer, Light, Find (only allowed controls + Find).
+function buildPhoneToggles(device, apiLevel) {
+  var out = []
+  if (!device || device.online !== true) return out
+
+  var cAllowed = (device.controls && device.controls.allowed) || {}
+  var cState = (device.controls && device.controls.state) || {}
+
+  if (apiLevel >= 2) {
+    if (cAllowed.dnd) {
+      out.push({
+        id: "dnd",
+        kind: "toggle",
+        icon: "dnd",
+        labelKey: "ctrl.dnd",
+        tipKey: "ctrl.dndTip",
+        active: cState.dnd === true,
+        urgent: false
+      })
+    }
+    if (cAllowed.ringer) {
+      var mode = cState.ringer === "vibrate" || cState.ringer === "silent" ? cState.ringer : "ring"
+      out.push({
+        id: "ringer",
+        kind: "ringer",
+        mode: mode,
+        icon: mode === "silent" ? "silent" : (mode === "vibrate" ? "vibrate" : "ring"),
+        labelKey: "ctrl.ringer." + mode,
+        tipKey: "ctrl.ringerTip",
+        active: mode !== "ring",
+        urgent: false
+      })
+    }
+    if (cAllowed.flashlight) {
+      out.push({
+        id: "flashlight",
+        kind: "toggle",
+        icon: "light",
+        labelKey: "ctrl.light",
+        tipKey: "ctrl.flashTip",
+        active: cState.flashlight === true,
+        urgent: false
+      })
+    }
+  }
+
+  out.push({
+    id: "find",
+    kind: "find",
+    icon: "find",
+    labelKey: "ctrl.find",
+    tipKey: "ctrl.findTip",
+    active: device.ringing === true,
+    urgent: device.ringing === true
+  })
+
+  return out
+}
+
+// Two-way audio bridge state: Off | To PC (phone_audio) | To Phone (pc_audio).
+function audioRoutingState(session, apiLevel) {
+  if (!session || apiLevel < 2) {
+    return { available: false, canToPc: false, canToPhone: false, mode: "off", asking: false }
+  }
+  var allowed = session.allowed || {}
+  var toPcActive = isPhaseActive(session.phone_audio)
+  var toPhoneActive = isPhaseActive(session.pc_audio)
+  var canToPc = allowed.phone_audio === true || toPcActive
+  var canToPhone = allowed.pc_audio === true || toPhoneActive
+  var mode = toPcActive ? "to_pc" : (toPhoneActive ? "to_phone" : "off")
+  var asking = session.phone_audio === "asking" || session.pc_audio === "asking"
+  return {
+    available: canToPc || canToPhone,
+    canToPc: canToPc,
+    canToPhone: canToPhone,
+    mode: mode,
+    asking: asking
+  }
+}
+
+function deviceVolumePercent(device) {
+  if (!device || !device.controls || !device.controls.state) return -1
+  var vol = device.controls.state.volume
+  if (typeof vol !== "number" || !isFinite(vol)) return -1
+  return Math.max(0, Math.min(100, Math.round(vol)))
+}
+
+function extractOtpFromNotifications(notifications, nowSec, maxAgeSec) {
+  if (!Array.isArray(notifications) || notifications.length === 0) return null
+  var now = typeof nowSec === "number" && isFinite(nowSec) ? nowSec : Math.floor(Date.now() / 1000)
+  var limitAge = typeof maxAgeSec === "number" && maxAgeSec > 0 ? maxAgeSec : 300
+  var keywordRe = /\b(code|otp|verif(?:y|ication)|passcode|pin|2fa|one[- ]time|login|sign[- ]?in|security|confirm(?:ation)?|token|auth)\b/i
+  var codeRe = /(?:^|[^0-9A-Za-z])(\d{3}[\s-]\d{3}|\d{4,8})(?=$|[^0-9A-Za-z])/g
+
+  for (var i = 0; i < notifications.length; i++) {
+    var n = notifications[i]
+    if (!n || typeof n !== "object") continue
+    var ts = typeof n.timestamp === "number" ? n.timestamp : (typeof n.timestampMs === "number" ? Math.floor(n.timestampMs / 1000) : 0)
+    if (ts > 0 && now - ts > limitAge) continue
+    if (ts > now + 120) continue
+    var combined = sanitizePlain((n.title || "") + " " + (n.text || "") + " " + (n.sub || ""), 240)
+    if (!combined || !keywordRe.test(combined)) continue
+    codeRe.lastIndex = 0
+    var match
+    while ((match = codeRe.exec(combined)) !== null) {
+      var rawDigits = match[1].replace(/[\s-]/g, "")
+      if (rawDigits.length < 4 || rawDigits.length > 8) continue
+      // Skip obvious 4-digit calendar years unless 6+ digits.
+      if (rawDigits.length === 4 && /^19\d\d|20\d\d$/.test(rawDigits)) continue
+      return {
+        code: rawDigits,
+        formatted: rawDigits.length === 6 ? (rawDigits.slice(0, 3) + " " + rawDigits.slice(3)) : rawDigits,
+        appName: sanitizePlain(n.appName || n.title || "", 24),
+        timestamp: ts
+      }
+    }
+  }
+  return null
+}
+
+function normalizePhotos(items) {
+  var out = []
+  if (!Array.isArray(items)) return out
+  var cap = Math.min(items.length, MAX_PHOTOS)
+  for (var i = 0; i < cap; i++) {
+    var item = items[i]
+    if (!item || typeof item.id !== "string" || item.id.length === 0) continue
+    var thumb = typeof item.thumbnailPath === "string" ? item.thumbnailPath.trim() : ""
+    if (thumb.indexOf("/") !== 0 || thumb.indexOf("\u0000") !== -1 || thumb.indexOf("/../") !== -1) {
+      thumb = ""
+    }
+    out.push({
+      id: item.id,
+      title: sanitizePlain(item.title || "", 48),
+      thumbnailPath: thumb,
+      isVideo: typeof item.duration === "number" && item.duration > 0
     })
   }
   return out
